@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Штаб котокафе «Ейский кот»</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            ocean: '#0d1b24',
+            oceanCard: '#142632',
+            oceanBorder: '#243d4d',
+            sand: '#f4ede2',
+            sandSoft: '#d8cfc0',
+            terracotta: '#d97757',
+            amberGlow: '#e5a93c',
+            sage: '#5b9a8b'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background: radial-gradient(circle at 15% 0%, #173142 0%, #0d1b24 55%, #091218 100%);
+      color: #f4ede2;
+      min-height: 100vh;
+    }
+    .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: #2c4a5c; border-radius: 9999px; }
+  </style>
+</head>
+<body class="antialiased selection:bg-terracotta/30 selection:text-sand">
+  <!-- Опциональный лёгкий PIN-экран -->
+  <div id="pin-gate" class="fixed inset-0 z-50 hidden items-center justify-center bg-ocean/95 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl border border-oceanBorder bg-oceanCard p-6 shadow-2xl">
+      <div class="text-xs uppercase tracking-wider text-amberGlow">Штаб «Ейский кот»</div>
+      <h2 class="mt-1 text-xl font-semibold">Вход по PIN-коду</h2>
+      <p class="mt-2 text-xs text-sandSoft/80">
+        Лёгкая защита для своих. Это не шифрование и не подходит для ПДн, паспортов или конфиденциальных документов.
+      </p>
+      <input id="pin-input" type="password" inputmode="numeric" maxlength="12" placeholder="Введите PIN"
+        class="mt-4 w-full rounded-xl border border-oceanBorder bg-ocean px-3.5 py-2.5 text-sm text-sand outline-none focus:border-amberGlow" />
+      <p id="pin-error" class="mt-2 hidden text-xs text-terracotta">Неверный PIN-код.</p>
+      <div class="mt-4 flex gap-2">
+        <button id="pin-submit" class="flex-1 rounded-xl bg-terracotta px-4 py-2.5 text-sm font-medium text-white hover:opacity-95">Войти</button>
+        <button id="pin-skip" class="rounded-xl border border-oceanBorder px-3.5 py-2.5 text-xs text-sandSoft hover:bg-ocean">Пропустить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Верхняя панель -->
+  <header class="sticky top-0 z-30 border-b border-oceanBorder/80 bg-ocean/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amberGlow/40 bg-oceanCard text-xl shadow-inner">
+          ⚓
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base font-bold tracking-tight sm:text-lg">Штаб котокафе «Ейский кот»</h1>
+            <span class="rounded-full border border-amberGlow/30 bg-amberGlow/10 px-2 py-0.5 text-[11px] font-medium text-amberGlow">
+              GitHub Pages · LocalStorage
+            </span>
+          </div>
+          <p class="text-xs text-sandSoft/80">Рабочее пространство запуска · Ейск · 6 веток без дублей</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-add-card" class="rounded-xl bg-terracotta px-3.5 py-2 text-xs font-semibold text-white shadow hover:opacity-95 sm:text-sm">
+          + Новая карточка
+        </button>
+        <button id="btn-copy-branch" class="rounded-xl border border-amberGlow/40 bg-amberGlow/15 px-3 py-2 text-xs font-medium text-amberGlow hover:bg-amberGlow/25">
+          Сводка ветки
+        </button>
+        <button id="btn-copy-all" class="rounded-xl border border-oceanBorder bg-oceanCard px-3 py-2 text-xs font-medium text-sand hover:border-sandSoft/50">
+          Сводка штаба
+        </button>
+        <button id="btn-toggle-deploy" class="rounded-xl border border-oceanBorder bg-oceanCard px-3 py-2 text-xs font-medium text-sandSoft hover:text-sand">
+          Деплой
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Уведомление -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 right-5 z-50 hidden rounded-xl border border-sage/50 bg-oceanCard px-4 py-3 text-sm text-sand shadow-xl"></div>
+
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <!-- Сворачиваемый блок деплоя на GitHub Pages -->
+    <section id="deploy-panel" class="mb-6 hidden rounded-2xl border border-amberGlow/35 bg-oceanCard/95 p-5 shadow-lg">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-amberGlow">Деплой на GitHub Pages</h2>
+          <ol class="mt-2.5 list-decimal space-y-1.5 pl-5 text-sm text-sandSoft">
+            <li>Создайте публичный (или доступный команде) репозиторий на GitHub, например <code class="rounded bg-ocean px-1.5 py-0.5 text-amberGlow">eyskiy-kot-hq</code>.</li>
+            <li>Загрузите этот файл в корень репозитория под именем <code class="rounded bg-ocean px-1.5 py-0.5 text-amberGlow">index.html</code>.</li>
+            <li>Откройте <strong>Settings → Pages</strong>, выберите источник <strong>Deploy from a branch → main / (root)</strong> и сохраните.</li>
+            <li>Через 1–2 минуты штаб откроется по адресу <code class="rounded bg-ocean px-1.5 py-0.5 text-amberGlow">https://&lt;логин&gt;.github.io/eyskiy-kot-hq/</code>.</li>
+          </ol>
+          <p class="mt-3 text-xs text-sandSoft/75">
+            Совет: так как данные хранятся локально в браузере каждого участника, раз в неделю делайте <strong>Экспорт JSON</strong> и кидайте файл в чат.
+          </p>
+        </div>
+        <button id="btn-close-deploy" class="rounded-lg border border-oceanBorder px-2.5 py-1 text-xs text-sandSoft hover:text-sand">✕</button>
+      </div>
+    </section>
+
+    <!-- Навигация по веткам 00–05 -->
+    <nav aria-label="Ветки штаба" class="mb-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+      <!-- Рендерится JS -->
+    </nav>
+
+    <!-- Панель фильтров и управления данными -->
+    <section class="mb-6 rounded-2xl border border-oceanBorder bg-oceanCard/80 p-4">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex flex-1 flex-col gap-2.5 sm:flex-row">
+          <input id="search-input" type="search" placeholder="Поиск по решениям, рискам, шагам..."
+            class="w-full rounded-xl border border-oceanBorder bg-ocean px-3.5 py-2 text-sm text-sand placeholder:text-sandSoft/50 outline-none focus:border-amberGlow sm:max-w-xs" />
+
+          <select id="status-filter" class="rounded-xl border border-oceanBorder bg-ocean px-3 py-2 text-sm text-sand outline-none focus:border-amberGlow">
+            <option value="all">Все статусы</option>
+            <option value="open">Открытый вопрос</option>
+            <option value="progress">В работе</option>
+            <option value="done">Решено</option>
+          </select>
+
+          <select id="owner-filter" class="rounded-xl border border-oceanBorder bg-ocean px-3 py-2 text-sm text-sand outline-none focus:border-amberGlow">
+            <option value="all">Все участники</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button id="btn-export-json" class="rounded-xl border border-oceanBorder bg-ocean px-3 py-2 text-sand hover:border-amberGlow/50">Экспорт JSON</button>
+          <label class="cursor-pointer rounded-xl border border-oceanBorder bg-ocean px-3 py-2 text-sand hover:border-amberGlow/50">
+            Импорт JSON
+            <input id="input-import-json" type="file" accept="application/json" class="hidden" />
+          </label>
+          <button id="btn-export-md" class="rounded-xl border border-oceanBorder bg-ocean px-3 py-2 text-sand hover:border-amberGlow/50">Экспорт .md</button>
+          <button id="btn-pin-settings" class="rounded-xl border border-oceanBorder bg-ocean px-3 py-2 text-sandSoft hover:text-sand">PIN</button>
+          <button id="btn-reset-demo" class="rounded-xl border border-terracotta/50 bg-terracotta/10 px-3 py-2 text-terracotta hover:bg-terracotta/20">Сброс демо</button>
+        </div>
+      </div>
+
+      <div id="branch-meta" class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-oceanBorder/70 pt-3 text-xs text-sandSoft/85">
+        <!-- Описание текущей ветки -->
+      </div>
+    </section>
+
+    <!-- Сетка карточек -->
+    <section id="cards-grid" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <!-- Рендерится JS -->
+    </section>
+  </main>
+
+  <!-- Модальное окно создания/редактирования карточки -->
+  <div id="card-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ocean/85 p-4 backdrop-blur-sm">
+    <div class="scroll-thin max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-oceanBorder bg-oceanCard p-6 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 id="modal-title" class="text-lg font-bold">Новая карточка</h2>
+        <button id="modal-close" class="rounded-lg border border-oceanBorder px-2.5 py-1 text-xs text-sandSoft hover:text-sand">✕</button>
+      </div>
+
+      <form id="card-form" class="mt-4 space-y-4">
+        <input type="hidden" id="card-id" />
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label class="mb-1 block text-xs text-sandSoft">Ветка</label>
+            <select id="card-branch" class="w-full rounded-xl border border-oceanBorder bg-ocean px-3 py-2 text-sm text-sand"></select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs text-sandSoft">Статус</label>
+            <select id="card-status" class="w-full rounded-xl border border-oceanBorder bg-ocean px-3 py-2 text-sm text-sand">
+              <option value="open">Открытый вопрос</option>
+              <option value="progress">В работе</option>
+              <option value="done">Решено</option>
+            </select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs text-sandSoft">Владелец</label>
+            <select id="card-owner" class="w-full rounded-xl border border-oceanBorder bg-ocean px-3 py-2 text-sm text-sand"></select>
+          </div>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-xs text-sandSoft">Заголовок</label>
+          <input id="card-title" required type="text" placeholder="Например: Регламент зоны напитков"
+            class="w-full rounded-xl border border-oceanBorder bg-ocean px-3.5 py-2 text-sm text-sand outline-none focus:border-amberGlow" />
+        </div>
+
+        <div>
+          <label class="mb-1 block text-xs text-sandSoft">Решено / текущий факт</label>
+          <textarea id="card-decided" rows="2" class="w-full rounded-xl border border-oceanBorder bg-ocean px-3.5 py-2 text-sm text-sand outline-none focus:border-amberGlow"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs text-sandSoft">Риски</label>
+            <textarea id="card-risks" rows="2" class="w-full rounded-xl border border-oceanBorder bg-ocean px-3.5 py-2 text-sm text-sand outline-none focus:border-amberGlow"></textarea>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs text-sandSoft">Следующий шаг</label>
+            <textarea id="card-next" rows="2" class="w-full rounded-xl border border-oceanBorder bg-ocean px-3.5 py-2 text-sm text-sand outline-none focus:border-amberGlow"></textarea>
+          </div>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-xs text-sandSoft">Ссылки (по одной на строку)</label>
+          <textarea id="card-links" rows="2" placeholder="https://..." class="w-full rounded-xl border border-oceanBorder bg-ocean px-3.5 py-2 text-sm text-sand outline-none focus:border-amberGlow"></textarea>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-xs text-sandSoft">Чек-лист подзадач (каждая строка — отдельный пункт)</label>
+          <textarea id="card-checklist" rows="3" placeholder="Проверить формулировку&#10;Согласовать с командой" class="w-full rounded-xl border border-oceanBorder bg-ocean px-3.5 py-2 text-sm text-sand outline-none focus:border-amberGlow"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="modal-cancel" class="rounded-xl border border-oceanBorder px-4 py-2 text-sm text-sandSoft hover:text-sand">Отмена</button>
+          <button type="submit" class="rounded-xl bg-terracotta px-5 py-2 text-sm font-semibold text-white hover:opacity-95">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно настроек PIN -->
+  <div id="pin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ocean/85 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-oceanBorder bg-oceanCard p-6 shadow-2xl">
+      <h2 class="text-lg font-bold">Лёгкий PIN-вход</h2>
+      <p class="mt-1.5 text-xs text-sandSoft/80">
+        По умолчанию выключен. Защищает только от случайного открытия экрана; не является защитой ПДн.
+      </p>
+      <label class="mt-4 flex items-center gap-2.5 text-sm">
+        <input id="pin-enabled-checkbox" type="checkbox" class="h-4 w-4 accent-terracotta" />
+        Включить PIN при открытии штаба
+      </label>
+      <input id="pin-new-value" type="text" placeholder="Новый PIN (например, 2026)"
+        class="mt-3 w-full rounded-xl border border-oceanBorder bg-ocean px-3.5 py-2 text-sm text-sand outline-none focus:border-amberGlow" />
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="pin-modal-cancel" class="rounded-xl border border-oceanBorder px-4 py-2 text-sm text-sandSoft">Закрыть</button>
+        <button id="pin-modal-save" class="rounded-xl bg-amberGlow px-4 py-2 text-sm font-semibold text-ocean">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'eyskiy_kot_hq_v1';
+    const PIN_KEY = 'eyskiy_kot_hq_pin_v1';
+    const PIN_UNLOCKED_KEY = 'eyskiy_kot_hq_pin_ok';
+
+    const BRANCHES = [
+      { id: '00', code: '00 · Важное', desc: 'Концепция, роли/ответственные, ссылки на таблицы и шаблоны.' },
+      { id: '01', code: '01 · Юридика и риски', desc: 'Антикафе vs общепит, расписки, инциденты, ПДн/фото, ветдокументы.' },
+      { id: '02', code: '02 · Деньги и соцконтракт', desc: 'Сметы, разведение ИП/НПД, условия по Краснодарскому краю.' },
+      { id: '03', code: '03 · Помещение и ремонт', desc: 'Ейск, планировка, вентиляция, антикошки, изолятор, зона напитков.' },
+      { id: '04', code: '04 · Кошки и пристройство', desc: 'Приюты, карантин/адаптация, договоры, «стена счастья».' },
+      { id: '05', code: '05 · События и маркетинг', desc: 'Сетка МК с техтребованиями к материалам, пакеты часов, контент, партнёры.' }
+    ];
+
+    const OWNERS = [
+      'Цветана',
+      'Наталья Бажанова',
+      'Анастасия',
+      ' Андрей'.trim()
+    ];
+
+    const STATUS_META = {
+      open: { label: 'Открытый вопрос', cls: 'bg-terracotta/20 text-terracotta border-terracotta/40' },
+      progress: { label: 'В работе', cls: 'bg-amberGlow/20 text-amberGlow border-amberGlow/40' },
+      done: { label: 'Решено', cls: 'bg-sage/20 text-sage border-sage/40' }
+    };
+
+    function createDemoState() {
+      return {
+        activeBranch: '00',
+        cards: [
+          {
+            id: 'c-00-1',
+            branch: '00',
+            status: 'progress',
+            owner: 'Цветана',
+            title: 'Роли команды запуска и формат напитков',
+            decided: 'Базовый формат — антикафе/пространство досуга. По напиткам зафиксирована гипотеза «100% самообслуживание» (термопот, кофемашина, одноразовая/индивидуальная упаковка).',
+            risks: 'Размытие ответственности: «координатор» на удалёнке не заменяет офлайн-задачи в Ейске.',
+            next: 'Закрепить владельцев веток 00–05 и вынести ресёрч Натальи в отдельный список задач.',
+            links: ['https://github.com'],
+            checklist: [
+              { text: 'Подтвердить владельцев веток в чате', done: true },
+              { text: 'Собрать ссылки на таблицы смет и контакты ветклиник', done: false }
+            ]
+          },
+          {
+            id: 'c-01-1',
+            branch: '01',
+            status: 'open',
+            owner: 'Андрей',
+            title: 'Лист ознакомления, журнал инцидентов и СанПиН п. 26',
+            decided: 'Подготовлен черновик расписки при каждом визите: отказ от гарантий поведения животных, правила контакта, фиксация царапин/укусов. Опора на логику антикафе (п. 26 СанПиН 2.3/2.4.4282-26).',
+            risks: 'Полный отказ от ответственности за вред здоровью по закону РФ не работает; без прививок и журнала споры проигрываются.',
+            next: 'Отдать лист ознакомления на вычитку юристу + завести журнал инцидентов и согласие на фото/ПДн.',
+            links: [],
+            checklist: [
+              { text: 'Согласовать блок про несовершеннолетних (до 14 и 14–18)', done: false },
+              { text: 'Подготовить аптечку и регламент при укусе', done: false }
+            ]
+          },
+          {
+            id: 'c-02-1',
+            branch: '02',
+            status: 'open',
+            owner: 'Наталья Бажанова',
+            title: 'Соцконтракт 350 тыс. ₽ (Краснодарский край) и стресс-тест',
+            decided: 'Шаблонную модель на 1,6 млн выручки не берём за основу. Нужен стресс-тест под сезонность Ейска и разведение ИП/НПД при попытке двух контрактов.',
+            risks: 'Отказ соцзащиты из-за дублирования смет, лимита аренды или дохода семьи; кассовый разрыв в несезон.',
+            next: 'Уточнить актуальные правила и прожиточный минимум в соцзащите/МФЦ Ейска до покупки оборудования.',
+            links: [],
+            checklist: [
+              { text: 'Развести сметы (пространство vs фото/события)', done: false },
+              { text: 'Посчитать точку безубыточности при низкой загрузке', done: false }
+            ]
+          },
+          {
+            id: 'c-03-1',
+            branch: '03',
+            status: 'progress',
+            owner: 'Анастасия',
+            title: 'Изоляция зоны напитков, карантин, антикошки и вентиляция',
+            decided: 'В помещении нужны физически отделённая зона напитков, надёжные сетки-антикошки, вентиляция и закрытый изолятор/карантин.',
+            risks: 'Жалобы соседей на запахи и нарушения зонирования запускают внеплановые проверки.',
+            next: 'Сформировать чек-лист осмотра помещений в Ейске перед подписанием аренды.',
+            links: [],
+            checklist: [
+              { text: 'Проверить возможность отдельной вытяжки', done: false },
+              { text: 'Заложить моющиеся покрытия в «кошачьей» зоне', done: false }
+            ]
+          },
+          {
+            id: 'c-04-1',
+            branch: '04',
+            status: 'progress',
+            owner: 'Анастасия',
+            title: 'Партнёрство с приютами по карантину и «стена счастья»',
+            decided: 'Карантин и первичную передержку выгоднее закрывать через приюты/волонтёров, а не делать мини-приют на коленке. В зале — «стена счастья» до/после.',
+            risks: 'Попадание непривитого или неадаптированного животного в зал с гостями.',
+            next: 'Составить список приютов/кураторов в Ейске и шаблон договора ответственного пристройства.',
+            links: [],
+            checklist: [
+              { text: 'Уточнить ветпротокол и обработку от паразитов', done: false },
+              { text: 'Оформить согласие на публикацию фото «до/после»', done: false }
+            ]
+          },
+          {
+            id: 'c-05-1',
+            branch: '05',
+            status: 'progress',
+            owner: 'Цветана',
+            title: 'Сетка МК (глина, стекло, книжный клуб) и пакеты часов',
+            decided: 'Опора на модель с регулярными слотами (глина, стекло, рисование, книжный клуб, дни рождения) и скидками на пакеты часов для мастеров.',
+            risks: 'Осколки стекла, пыль глины и мелкие детали опасны для кошек при несоблюдении регламента.',
+            next: 'Прописать техтребования к материалам преподавателей и подготовить анонс в локальных пабликах.',
+            links: [],
+            checklist: [
+              { text: 'Утвердить список запрещённых/опасных материалов', done: false },
+              { text: 'Собрать расписание-гипотезу на 4 недели', done: false }
+            ]
+          }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDemoState();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.cards)) return createDemoState();
+        return {
+          activeBranch: BRANCHES.some(b => b.id === parsed.activeBranch) ? parsed.activeBranch : '00',
+          cards: parsed.cards
+        };
+      } catch {
+        return createDemoState();
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Не удалось сохранить в localStorage: ' + e.message, true);
+      }
+    }
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 rounded-xl border px-4 py-3 text-sm shadow-xl ${
+        isError ? 'border-terracotta bg-oceanCard text-terracotta' : 'border-sage/60 bg-oceanCard text-sand'
+      }`;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function initSelects() {
+      const ownerFilter = document.getElementById('owner-filter');
+      const cardOwner = document.getElementById('card-owner');
+      const cardBranch = document.getElementById('card-branch');
+
+      ownerFilter.innerHTML = '<option value="all">Все участники</option>' +
+        OWNERS.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
+
+      cardOwner.innerHTML = OWNERS.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
+      cardBranch.innerHTML = BRANCHES.map(b => `<option value="${b.id}">${escapeHtml(b.code)}</option>`).join('');
+    }
+
+    function renderNav() {
+      const nav = document.querySelector('nav');
+      nav.innerHTML = BRANCHES.map(b => {
+        const openCount = state.cards.filter(c => c.branch === b.id && c.status === 'open').length;
+        const active = state.activeBranch === b.id;
+        return `
+          <button type="button" data-branch="${b.id}"
+            class="flex flex-col items-start justify-between rounded-2xl border p-3.5 text-left transition ${
+              active
+                ? 'border-amberGlow bg-oceanCard shadow-lg ring-1 ring-amberGlow/40'
+                : 'border-oceanBorder bg-oceanCard/60 hover:border-sandSoft/40 hover:bg-oceanCard'
+            }">
+            <span class="text-xs font-semibold ${active ? 'text-amberGlow' : 'text-sand'}">${escapeHtml(b.code)}</span>
+            <span class="mt-2 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] ${
+              openCount > 0 ? 'bg-terracotta/20 text-terracotta' : 'bg-sage/15 text-sage'
+            }">
+              ${openCount > 0 ? `Открытых: ${openCount}` : 'Без открытых'}
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      nav.querySelectorAll('button[data-branch]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeBranch = btn.dataset.branch;
+          saveState();
+          render();
+        });
+      });
+    }
+
+    function getFilteredCards() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const status = document.getElementById('status-filter').value;
+      const owner = document.getElementById('owner-filter').value;
+
+      return state.cards.filter(c => {
+        if (c.branch !== state.activeBranch) return false;
+        if (status !== 'all' && c.status !== status) return false;
+        if (owner !== 'all' && c.owner !== owner) return false;
+        if (!q) return true;
+        const hay = [c.title, c.decided, c.risks, c.next, c.owner, ...(c.checklist || []).map(i => i.text)].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function renderBranchMeta(filteredCount) {
+      const branch = BRANCHES.find(b => b.id === state.activeBranch);
+      const totalInBranch = state.cards.filter(c => c.branch === state.activeBranch).length;
+      document.getElementById('branch-meta').innerHTML = `
+        <span><strong class="text-sand">${escapeHtml(branch.code)}:</strong> ${escapeHtml(branch.desc)}</span>
+        <span class="text-sandSoft/70">Показано: ${filteredCount} из ${totalInBranch}</span>
+      `;
+    }
+
+    function renderCards() {
+      const grid = document.getElementById('cards-grid');
+      const cards = getFilteredCards();
+      renderBranchMeta(cards.length);
+
+      if (!cards.length) {
+        grid.innerHTML = `
+          <div class="col-span-full rounded-2xl border border-dashed border-oceanBorder bg-oceanCard/50 p-10 text-center">
+            <p class="text-sm text-sandSoft">По выбранным фильтрам карточек нет.</p>
+            <button type="button" id="empty-add-btn" class="mt-3 rounded-xl bg-terracotta px-4 py-2 text-xs font-semibold text-white">
+              + Добавить карточку в ветку
+            </button>
+          </div>
+        `;
+        const btn = document.getElementById('empty-add-btn');
+        if (btn) btn.addEventListener('click', () => openModal());
+        return;
+      }
+
+      grid.innerHTML = cards.map(c => {
+        const st = STATUS_META[c.status] || STATUS_META.open;
+        const checklistHtml = (c.checklist || []).map((item, idx) => `
+          <label class="flex cursor-pointer items-start gap-2 text-xs text-sandSoft">
+            <input type="checkbox" data-check="${escapeHtml(c.id)}:${idx}" ${item.done ? 'checked' : ''} class="mt-0.5 h-3.5 w-3.5 accent-sage" />
+            <span class="${item.done ? 'line-through opacity-60' : ''}">${escapeHtml(item.text)}</span>
+          </label>
+        `).join('');
+
+        const linksHtml = (c.links || []).filter(Boolean).map(url => {
+          const safeUrl = /^https?:\/\//i.test(url) ? url : '#';
+          return `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="block truncate text-xs text-amberGlow underline decoration-amberGlow/40 hover:decoration-amberGlow">${escapeHtml(url)}</a>`;
+        }).join('');
+
+        return `
+          <article class="flex flex-col justify-between rounded-2xl border border-oceanBorder bg-oceanCard p-5 shadow-md">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${st.cls}">${st.label}</span>
+                <span class="text-xs text-sandSoft/75">${escapeHtml(c.owner)}</span>
+              </div>
+              <h3 class="mt-3 text-base font-semibold leading-snug text-sand">${escapeHtml(c.title)}</h3>
+
+              ${c.decided ? `<div class="mt-3"><div class="text-[11px] uppercase tracking-wider text-sage">Решено</div><p class="mt-0.5 text-sm text-sandSoft">${escapeHtml(c.decided)}</p></div>` : ''}
+              ${c.risks ? `<div class="mt-2.5"><div class="text-[11px] uppercase tracking-wider text-terracotta">Риски</div><p class="mt-0.5 text-xs text-sandSoft/90">${escapeHtml(c.risks)}</p></div>` : ''}
+              ${c.next ? `<div class="mt-2.5"><div class="text-[11px] uppercase tracking-wider text-amberGlow">Следующий шаг</div><p class="mt-0.5 text-xs text-sandSoft/90">${escapeHtml(c.next)}</p></div>` : ''}
+
+              ${checklistHtml ? `<div class="mt-3.5 space-y-1.5 rounded-xl border border-oceanBorder/70 bg-ocean/60 p-3">${checklistHtml}</div>` : ''}
+              ${linksHtml ? `<div class="mt-3 space-y-1">${linksHtml}</div>` : ''}
+            </div>
+
+            <div class="mt-4 flex items-center justify-end gap-2 border-t border-oceanBorder/70 pt-3 text-xs">
+              <button type="button" data-edit="${escapeHtml(c.id)}" class="rounded-lg border border-oceanBorder px-3 py-1.5 text-sand hover:border-amberGlow/50">Изменить</button>
+              <button type="button" data-delete="${escapeHtml(c.id)}" class="rounded-lg border border-terracotta/40 px-3 py-1.5 text-terracotta hover:bg-terracotta/15">Удалить</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('input[data-check]').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const [id, idxStr] = chk.dataset.check.split(':');
+          const card = state.cards.find(x => x.id === id);
+          if (!card || !card.checklist[Number(idxStr)]) return;
+          card.checklist[Number(idxStr)].done = chk.checked;
+          saveState();
+          renderCards();
+        });
+      });
+
+      grid.querySelectorAll('button[data-edit]').forEach(btn => {
+        btn.addEventListener('click', () => openModal(btn.dataset.edit));
+      });
+
+      grid.querySelectorAll('button[data-delete]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.cards = state.cards.filter(x => x.id !== btn.dataset.delete);
+          saveState();
+          render();
+          showToast('Карточка удалена');
+        });
+      });
+    }
+
+    function render() {
+      renderNav();
+      renderCards();
+    }
+
+    function openModal(cardId = null) {
+      const modal = document.getElementById('card-modal');
+      const form = document.getElementById('card-form');
+      form.reset();
+
+      if (cardId) {
+        const card = state.cards.find(c => c.id === cardId);
+        if (!card) return;
+        document.getElementById('modal-title').textContent = 'Редактировать карточку';
+        document.getElementById('card-id').value = card.id;
+        document.getElementById('card-branch').value = card.branch;
+        document.getElementById('card-status').value = card.status;
+        document.getElementById('card-owner').value = card.owner;
+        document.getElementById('card-title').value = card.title;
+        document.getElementById('card-decided').value = card.decided || '';
+        document.getElementById('card-risks').value = card.risks || '';
+        document.getElementById('card-next').value = card.next || '';
+        document.getElementById('card-links').value = (card.links || []).join('\n');
+        document.getElementById('card-checklist').value = (card.checklist || []).map(i => i.text).join('\n');
+      } else {
+        document.getElementById('modal-title').textContent = 'Новая карточка';
+        document.getElementById('card-id').value = '';
+        document.getElementById('card-branch').value = state.activeBranch;
+        document.getElementById('card-status').value = 'open';
+        document.getElementById('card-owner').value = OWNERS[0];
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('card-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function buildSummary(onlyActiveBranch) {
+      const targetBranches = onlyActiveBranch
+        ? BRANCHES.filter(b => b.id === state.activeBranch)
+        : BRANCHES;
+
+      const lines = ['⚓ Штаб котокафе «Ейский кот» — сводка'];
+      targetBranches.forEach(b => {
+        const cards = state.cards.filter(c => c.branch === b.id);
+        lines.push(`\n${b.code} (${cards.length})`);
+        if (!cards.length) {
+          lines.push('— пока пусто');
+          return;
+        }
+        cards.forEach(c => {
+          const st = (STATUS_META[c.status] || STATUS_META.open).label;
+          lines.push(`• [${st}] ${c.title} (${c.owner})`);
+          if (c.next) lines.push(`  Шаг: ${c.next}`);
+        });
+      });
+      return lines.join('\n');
+    }
+
+    function copyText(text, label) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(label);
+      } catch {
+        showToast('Не удалось скопировать', true);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function toMarkdown() {
+      const parts = ['# Штаб котокафе «Ейский кот»', ''];
+      BRANCHES.forEach(b => {
+        parts.push(`## ${b.code}`, '', b.desc, '');
+        const cards = state.cards.filter(c => c.branch === b.id);
+        cards.forEach(c => {
+          const st = (STATUS_META[c.status] || STATUS_META.open).label;
+          parts.push(`### ${c.title}`, `- **Статус:** ${st}`, `- **Владелец:** ${c.owner}`);
+          if (c.decided) parts.push(`- **Решено:** ${c.decided}`);
+          if (c.risks) parts.push(`- **Риски:** ${c.risks}`);
+          if (c.next) parts.push(`- **Следующий шаг:** ${c.next}`);
+          (c.checklist || []).forEach(i => parts.push(`  - [${i.done ? 'x' : ' '}] ${i.text}`));
+          parts.push('');
+        });
+      });
+      return parts.join('\n');
+    }
+
+    function initPin() {
+      let cfg = { enabled: false, pin: '' };
+      try {
+        cfg = Object.assign(cfg, JSON.parse(localStorage.getItem(PIN_KEY) || '{}'));
+      } catch {}
+      const unlocked = sessionStorage.getItem(PIN_UNLOCKED_KEY) === '1';
+
+      if (cfg.enabled && cfg.pin && !unlocked) {
+        const gate = document.getElementById('pin-gate');
+        gate.classList.remove('hidden');
+        gate.classList.add('flex');
+
+        document.getElementById('pin-submit').addEventListener('click', () => {
+          const val = document.getElementById('pin-input').value.trim();
+          if (val === cfg.pin) {
+            sessionStorage.setItem(PIN_UNLOCKED_KEY, '1');
+            gate.classList.add('hidden');
+            gate.classList.remove('flex');
+          } else {
+            document.getElementById('pin-error').classList.remove('hidden');
+          }
+        });
+
+        document.getElementById('pin-skip').addEventListener('click', () => {
+          gate.classList.add('hidden');
+          gate.classList.remove('flex');
+        });
+      }
+
+      document.getElementById('btn-pin-settings').addEventListener('click', () => {
+        document.getElementById('pin-enabled-checkbox').checked = Boolean(cfg.enabled);
+        document.getElementById('pin-new-value').value = cfg.pin || '';
+        const m = document.getElementById('pin-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      });
+
+      document.getElementById('pin-modal-cancel').addEventListener('click', () => {
+        const m = document.getElementById('pin-modal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      });
+
+      document.getElementById('pin-modal-save').addEventListener('click', () => {
+        cfg = {
+          enabled: document.getElementById('pin-enabled-checkbox').checked,
+          pin: document.getElementById('pin-new-value').value.trim()
+        };
+        localStorage.setItem(PIN_KEY, JSON.stringify(cfg));
+        sessionStorage.setItem(PIN_UNLOCKED_KEY, '1');
+        const m = document.getElementById('pin-modal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+        showToast('Настройки PIN сохранены');
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initSelects();
+      initPin();
+      render();
+
+      document.getElementById('btn-add-card').addEventListener('click', () => openModal());
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('modal-cancel').addEventListener('click', closeModal);
+
+      document.getElementById('card-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const existingId = document.getElementById('card-id').value;
+        const checklist = document.getElementById('card-checklist').value
+          .split('\n').map(s => s.trim()).filter(Boolean)
+          .map(text => ({ text, done: false }));
+
+        const payload = {
+          id: existingId || 'c-' + Date.now(),
+          branch: document.getElementById('card-branch').value,
+          status: document.getElementById('card-status').value,
+          owner: document.getElementById('card-owner').value,
+          title: document.getElementById('card-title').value.trim(),
+          decided: document.getElementById('card-decided').value.trim(),
+          risks: document.getElementById('card-risks').value.trim(),
+          next: document.getElementById('card-next').value.trim(),
+          links: document.getElementById('card-links').value.split('\n').map(s => s.trim()).filter(Boolean),
+          checklist
+        };
+
+        if (existingId) {
+          const prev = state.cards.find(c => c.id === existingId);
+          if (prev && Array.isArray(prev.checklist)) {
+            payload.checklist = payload.checklist.map(item => {
+              const match = prev.checklist.find(p => p.text === item.text);
+              return match ? { ...item, done: match.done } : item;
+            });
+          }
+          state.cards = state.cards.map(c => (c.id === existingId ? payload : c));
+          showToast('Карточка обновлена');
+        } else {
+          state.cards.unshift(payload);
+          showToast('Карточка добавлена');
+        }
+
+        state.activeBranch = payload.branch;
+        saveState();
+        closeModal();
+        render();
+      });
+
+      ['search-input', 'status-filter', 'owner-filter'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderCards);
+        document.getElementById(id).addEventListener('change', renderCards);
+      });
+
+      document.getElementById('btn-copy-branch').addEventListener('click', () => copyText(buildSummary(true), 'Сводка ветки скопирована'));
+      document.getElementById('btn-copy-all').addEventListener('click', () => copyText(buildSummary(false), 'Сводка штаба скопирована'));
+
+      document.getElementById('btn-toggle-deploy').addEventListener('click', () => {
+        document.getElementById('deploy-panel').classList.toggle('hidden');
+      });
+      document.getElementById('btn-close-deploy').addEventListener('click', () => {
+        document.getElementById('deploy-panel').classList.add('hidden');
+      });
+
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        downloadFile('eyskiy-kot-hq.json', JSON.stringify(state, null, 2), 'application/json');
+        showToast('JSON экспортирован');
+      });
+
+      document.getElementById('input-import-json').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || '{}'));
+            if (!Array.isArray(parsed.cards)) throw new Error('Неверный формат файла');
+            state = {
+              activeBranch: BRANCHES.some(b => b.id === parsed.activeBranch) ? parsed.activeBranch : '00',
+              cards: parsed.cards
+            };
+            saveState();
+            render();
+            showToast('JSON импортирован');
+          } catch (err) {
+            showToast('Ошибка импорта: ' + err.message, true);
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-export-md').addEventListener('click', () => {
+        downloadFile('eyskiy-kot-hq.md', toMarkdown(), 'text/markdown;charset=utf-8');
+        showToast('Markdown экспортирован');
+      });
+
+      document.getElementById('btn-reset-demo').addEventListener('click', () => {
+        state = createDemoState();
+        saveState();
+        render();
+        showToast('Демо-данные восстановлены');
+      });
+    });
+  </script>
+</body>
+</html>
